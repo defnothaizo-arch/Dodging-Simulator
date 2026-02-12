@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Dodge Game</title>
+<style>
+    body { margin:0; overflow:hidden; background:#111; }
+    canvas { background:#1e1e1e; display:block; margin:auto; }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = 800;
+canvas.height = 500;
+
+/* GAME STATE */
+let state = "menu";
+
+/* PLAYER */
+let player = { x: 380, y: 420, size: 30, vx:0 };
+
+/* INPUT */
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+/* ENEMIES + SCORE */
+let blocks = [];
+let score = 0;
+let spawnRate = 900;
+
+/* RESET */
+function resetGame(){
+    blocks = [];
+    score = 0;
+    spawnRate = 900;
+    player.x = 380;
+    player.vx = 0;
+    state = "playing";
+}
+
+/* SPAWNING ENEMIES (GETS HARDER OVER TIME 🔥) */
+setInterval(()=>{
+    if(state !== "playing") return;
+
+    blocks.push({
+        x: Math.random() * (canvas.width - 30),
+        y: -30,
+        size: 25 + Math.random()*15,
+        speed: 2 + score * 0.05 + Math.random()*2
+    });
+
+    if(spawnRate > 250) spawnRate -= 5;
+
+}, spawnRate);
+
+/* COLLISION */
+function collision(a,b){
+    return a.x < b.x+b.size &&
+           a.x+a.size > b.x &&
+           a.y < b.y+b.size &&
+           a.y+a.size > b.y;
+}
+
+/* PLAYER PHYSICS (SMOOTH MOVEMENT ✨) */
+function updatePlayer(){
+    if(keys["ArrowLeft"]) player.vx -= 0.45;
+    if(keys["ArrowRight"]) player.vx += 0.45;
+
+    player.vx *= 0.85;
+    player.x += player.vx;
+
+    // boundaries 🚧
+    if(player.x < 0){ player.x = 0; player.vx = 0; }
+    if(player.x + player.size > canvas.width){
+        player.x = canvas.width - player.size;
+        player.vx = 0;
+    }
+}
+
+/* MENU */
+function drawMenu(){
+    ctx.fillStyle="white";
+    ctx.font="50px Arial";
+    ctx.fillText("DODGE GAME",250,180);
+    ctx.font="25px Arial";
+    ctx.fillText("Press SPACE to Start",270,260);
+}
+
+/* GAME OVER */
+function drawGameOver(){
+    ctx.fillStyle="white";
+    ctx.font="45px Arial";
+    ctx.fillText("GAME OVER",270,220);
+    ctx.font="25px Arial";
+    ctx.fillText("Score: "+score,340,260);
+    ctx.fillText("Press R to Restart",270,320);
+}
+
+/* GAME LOOP */
+function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if(state === "menu"){
+        drawMenu();
+        if(keys[" "]) resetGame();
+        requestAnimationFrame(draw);
+        return;
+    }
+
+    if(state === "gameover"){
+        drawGameOver();
+        if(keys["r"]) resetGame();
+        requestAnimationFrame(draw);
+        return;
+    }
+
+    /* PLAYING */
+    updatePlayer();
+
+    // player
+    ctx.fillStyle="cyan";
+    ctx.fillRect(player.x,player.y,player.size,player.size);
+
+    // enemies
+    ctx.fillStyle="red";
+    for(let b of blocks){
+
+        if(!b.vx) b.vx = (Math.random()-0.5) * 1.5; // diagonal drift 😈
+        b.y += b.speed;
+        b.x += b.vx;
+
+        ctx.fillRect(b.x,b.y,b.size,b.size);
+
+        if(collision(player,b)) state = "gameover";
+
+        if(b.y > canvas.height){
+            score++;
+            blocks.splice(blocks.indexOf(b),1);
+        }
+    }
+
+    // HUD
+    let level = Math.floor(score / 10) + 1;
+    ctx.fillStyle="white";
+    ctx.font="20px Arial";
+    ctx.fillText("Score: "+score,10,25);
+    ctx.fillText("Level: "+level,10,50);
+
+    requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+
+
+</body>
+</html>
